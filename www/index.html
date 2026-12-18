@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#140e0c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="icon" href="./favicon.ico" sizes="32x32">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>The Kyle Job: 2AM Showdown</title>
+  <script type="module" crossorigin src="./assets/index-CErJbvHP.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CqProl3w.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <canvas id="hud"></canvas>
+  <div id="preview-frame" aria-hidden="true"><span>STANCE</span><canvas id="stance-view"></canvas></div>
+  <div id="loading">
+    <p class="eyebrow">2:00 AM</p>
+    <h1>THE KYLE JOB</h1>
+    <p class="sub">2AM SHOWDOWN</p>
+    <p id="load-label">WAKING THE BLOCK</p>
+  </div>
+  <div id="rotate"><div><b>TURN SIDEWAYS</b><span>This fight runs in landscape.</span></div></div>
+  <div id="ui">
+    <section id="title" class="screen on">
+      <div class="poster">
+        <p class="eyebrow">A fight breaks out</p>
+        <h1>THE KYLE JOB</h1>
+        <p class="sub">2AM SHOWDOWN</p>
+        <div class="row">
+          <button id="go-arcade" class="primary">ARCADE</button>
+          <button id="go-versus">VERSUS</button>
+          <button id="go-training">TRAINING</button>
+          <button id="go-howto">CONTROLS</button>
+        </div>
+        <button id="mute-title" class="ghost">SOUND ON</button>
+      </div>
+    </section>
+
+    <section id="howto" class="screen">
+      <div class="panel wide">
+        <h2>CONTROLS</h2>
+        <div class="cols">
+          <div>
+            <h3>PLAYER 1</h3>
+            <p>WASD move. Double-tap to dash.</p>
+            <p>J punch · K kick · L block</p>
+            <p>U special · I heavy</p>
+          </div>
+          <div>
+            <h3>PLAYER 2</h3>
+            <p>Arrow keys. Double-tap to dash.</p>
+            <p>1 punch · 2 kick · 3 block</p>
+            <p>4 special · 5 heavy · 0 dodge</p>
+          </div>
+          <div>
+            <h3>GAMEPAD</h3>
+            <p>Stick or d-pad to move.</p>
+            <p>X punch · A kick · B block</p>
+            <p>Y special · LB heavy · RB dodge</p>
+          </div>
+          <div>
+            <h3>TOUCH</h3>
+            <p>Stick walks, crouches, jumps.</p>
+            <p>Double-tap a direction to dash.</p>
+            <p>Hold HVY, then punch, kick, or special.</p>
+          </div>
+        </div>
+        <p class="note">Hold back or BLOCK to guard. Down + kick sweeps. Down-forward + heavy punch launches. Specials are free. Heavy + special spends the gauge: half for EX, full for Super.</p>
+        <button id="howto-back" class="primary">BACK</button>
+      </div>
+    </section>
+
+    <section id="select" class="screen">
+      <div class="panel select-panel">
+        <header class="bar">
+          <button id="select-back" class="ghost">BACK</button>
+          <h2 id="select-title">CHOOSE FIGHTER</h2>
+          <button id="select-next" class="primary">STAGE</button>
+        </header>
+        <div class="select-grid">
+          <div>
+            <p class="tag" id="p1-tag">YOUR FIGHTER</p>
+            <div id="p1-roster" class="roster"></div>
+          </div>
+          <div id="p2-col">
+            <p class="tag" id="p2-tag">OPPONENT</p>
+            <div id="p2-roster" class="roster"></div>
+          </div>
+          <div id="dossier" class="dossier"></div>
+        </div>
+        <div class="options">
+          <div id="skin-row" class="opt">
+            <span>RICARDO</span>
+            <button data-skin="classic">CLASSIC</button>
+            <button data-skin="swat">TACTICAL SWAT</button>
+          </div>
+          <div id="diff-row" class="opt">
+            <span>CPU</span>
+            <button data-diff="easy">EASY</button>
+            <button data-diff="normal">NORMAL</button>
+            <button data-diff="hard">HARD</button>
+          </div>
+          <div id="vs-row" class="opt">
+            <span>MODE</span>
+            <button data-vs="local">LOCAL 2P</button>
+            <button data-vs="cpu">P1 VS CPU</button>
+          </div>
+          <div id="dummy-row" class="opt">
+            <span>DUMMY</span>
+            <button data-dummy="stand">STAND</button>
+            <button data-dummy="crouch">CROUCH</button>
+            <button data-dummy="block">BLOCK</button>
+            <button data-dummy="cpu">CPU</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="stage" class="screen">
+      <div class="panel wide">
+        <header class="bar">
+          <button id="stage-back" class="ghost">BACK</button>
+          <h2>PICK A STAGE</h2>
+          <button id="stage-go" class="primary">FIGHT</button>
+        </header>
+        <div id="stage-cards" class="stages"></div>
+      </div>
+    </section>
+
+    <section id="fight" class="screen">
+      <button id="btn-pause" class="hudbtn">PAUSE</button>
+      <button id="btn-mute" class="hudbtn mute">SOUND</button>
+      <p id="hint" class="hint"></p>
+      <div id="trainbar" class="train" hidden>
+        <button data-dummy="stand">STAND</button>
+        <button data-dummy="crouch">CROUCH</button>
+        <button data-dummy="block">BLOCK</button>
+        <button data-dummy="cpu">CPU</button>
+        <button id="btn-boxes">HITBOXES</button>
+        <button id="btn-reset">RESET</button>
+      </div>
+      <div id="pause" class="modal" hidden>
+        <div class="panel tight">
+          <h2>PAUSED</h2>
+          <div class="row">
+            <button id="resume" class="primary">RESUME</button>
+            <button id="quit">QUIT</button>
+          </div>
+        </div>
+      </div>
+      <div id="result" class="modal" hidden>
+        <div class="panel tight">
+          <p class="eyebrow" id="result-kicker"></p>
+          <h2 id="result-title"></h2>
+          <p id="result-copy"></p>
+          <div class="row">
+            <button id="result-a" class="primary">NEXT</button>
+            <button id="result-b">MENU</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="touch">
+    <div id="stick" aria-label="Move"><div id="knob"></div></div>
+    <div id="pad">
+      <button data-btn="heavy" type="button">HVY</button>
+      <button data-btn="dodge" type="button">DODGE</button>
+      <button data-btn="special" type="button">SPECIAL</button>
+      <button data-btn="punch" class="big" type="button">PUNCH</button>
+      <button data-btn="kick" class="big" type="button">KICK</button>
+      <button data-btn="block" type="button">BLOCK</button>
+    </div>
+  </div>
+</body>
+</html>

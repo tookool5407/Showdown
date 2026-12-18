@@ -1,0 +1,30 @@
+{
+  "appId": "com.ricardopereira.kylejobshowdown",
+  "appName": "2AM Showdown",
+  "webDir": "www",
+  "backgroundColor": "#120e0c",
+  "ios": {
+    "backgroundColor": "#120e0c",
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "zoomEnabled": false,
+    "preferredContentMode": "mobile",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 200,
+      "backgroundColor": "#120e0c",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": true
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK",
+      "backgroundColor": "#120e0c"
+    }
+  }
+}
