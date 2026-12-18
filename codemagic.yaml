@@ -1,0 +1,75 @@
+# Cloud build for The Kyle Job: 2AM Showdown. No Apple secrets belong in this file.
+#
+# Codemagic reads the App Store Connect API key from the environment group
+# app_store_credentials, which Ricardo creates in the Codemagic UI:
+#   APP_STORE_CONNECT_PRIVATE_KEY     the .p8 file, including the BEGIN and END lines
+#   APP_STORE_CONNECT_KEY_IDENTIFIER  the Key ID
+#   APP_STORE_CONNECT_ISSUER_ID       the Issuer ID
+#   CERTIFICATE_PRIVATE_KEY           an RSA key Codemagic uses to create the distribution certificate
+#
+# The workflow is started by hand. The branch pattern below matches nothing, so a
+# normal push does not launch a signed build before those secrets exist.
+#
+# This app uses Swift Package Manager, so there is no ios/App/App.xcworkspace.
+# Open ios/App/App.xcodeproj on a Mac if you archive locally: Any iOS Device,
+# then Product > Archive.
+
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: do-not-autostart
+          include: true
+    environment:
+      node: 24
+      xcode: latest
+      groups:
+        - app_store_credentials
+      vars:
+        BUNDLE_ID: com.ricardopereira.kylejobshowdown
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+    scripts:
+      - name: Install Node dependencies
+        script: npm ci
+      - name: Stage the web build
+        script: node scripts/stage-www.js
+      - name: Sync Capacitor iOS
+        script: npx cap sync ios
+      - name: Set up the keychain
+        script: keychain initialize
+      - name: Fetch the App Store signing files
+        script: app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+      - name: Add the certificate to the keychain
+        script: keychain add-certificates
+      - name: Apply the provisioning profile
+        script: xcode-project use-profiles
+      - name: Pick the next build number
+        script: |
+          set +e
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$BUNDLE_ID")
+          set -e
+          if ! printf '%s' "$LATEST" | grep -Eq '^[0-9]+$'; then
+            LATEST=0
+          fi
+          echo "BUILD_NUMBER=$((LATEST + 1))" >> "$CM_ENV"
+          sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = ${BUILD_NUMBER};/" "$CM_BUILD_DIR/ios/App/App.xcodeproj/project.pbxproj"
+      - name: Build the signed ipa
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        submit_to_testflight: true

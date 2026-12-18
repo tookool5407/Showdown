@@ -1,0 +1,9 @@
+{
+  "name": "The Kyle Job: 2AM Showdown",
+  "short_name": "Kyle Job",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#120e0c",
+  "theme_color": "#120e0c",
+  "start_url": "./"
+}
