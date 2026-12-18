@@ -1,16 +1,23 @@
 # The Kyle Job: 2AM Showdown
 
-Offline iPhone build of the fighting game, now running on the [Ikemen GO](https://ikemen-engine.github.io/) fighting engine. Bundle ID `com.ricardopereira.kylejobshowdown`.
+Fighting game for iPhone and the web, running on the [Ikemen GO](https://ikemen-engine.github.io/) engine. Bundle ID `com.ricardopereira.kylejobshowdown`.
 
 The web build lives in `dist/`. Capacitor serves `www/`, which `scripts/stage-www.js` copies from `dist/`.
 
 ## What is in the build
 
-- `ikemen.wasm`, `wasm_exec.js`, `main.js`, `fs-shim.js`, `loader.js`, `touch.js`, `fullscreen.js`: the browser build of Ikemen GO (from the open-source [fiiight](https://github.com/mathmati/fiiight) port, MIT license).
+- `ikemen.wasm`, `wasm_exec.js`, `main.js`, `fs-shim.js`, `loader.js`, `touch.js`, `fullscreen.js`: the browser build of Ikemen GO (from the open-source [fiiight](https://github.com/mathmati/fiiight) port, MIT license). The wasm is rebuilt with a WebRTC data-channel transport for netplay, so online fights work in the browser.
 - `content.zip`: the game data. It holds the five fighters (Ricardo, Kyle, Jake, Brandon, Hunter), the three stages (Kyle's Living Room, The Driveway, Dollar Lot), and the Ikemen GO screenpack and common data.
-- `index.html`, `manifest.json`, `icons/`: the phone shell. It runs fullscreen in landscape and shows touch controls.
+- `index.html`, `manifest.json`, `icons/`, `menu/`: the phone shell and setup menu. The menu has fighter portraits and stage pictures.
+- `menu.js`, `lobby.js`, `peerjs.min.js`: the touch-first setup menu, the CPU and lobby screens, and the PeerJS lobby-code connection.
 
 The fighters are Ikemen/M.U.G.E.N characters built from the existing The Kyle Job sprite sheets and face art. Each fighter has a `.def`, `.cns`, `.cmd`, `.air`, `.sff` and `movelist.dat` inside `content.zip` under `chars/`. Each stage is under `stages/`.
+
+## Game modes
+
+- **Fight CPU**: pick your fighter, the CPU fighter, the CPU difficulty (Easy, Normal, Hard, Insane) and the stage. The menu starts the fight straight away with Ikemen quick-VS flags, so no engine menus are needed.
+- **Play with a friend**: one player creates a lobby and shares the 6-character code. The other player enters the code and picks their own fighter. The host picks the stage. Both games start the same match and exchange inputs over a WebRTC data channel. A PeerJS public broker is used only to connect the two players by code; game data does not go through a game server.
+- **Rematch**: after a CPU match, tap Rematch to reload the same fight. Main Menu returns to the setup screen.
 
 ## Build and ship
 
@@ -27,13 +34,16 @@ Open `ios/App/App.xcodeproj` on a Mac. This app uses Swift Package Manager, so t
 ## Notes for iPhone
 
 - The game needs iOS 17 or newer, WebGL 2 and WebAssembly.
-- The first screen shows the Ikemen GO logo video. Press the screen or wait a few seconds to reach the title menu.
-- Touch controls appear on phones. In the menus, use the on-screen pad and buttons, or a connected gamepad.
-- Fighter select shows 5 characters. Arcade mode gives a CPU opponent, who now uses a simple CPU AI added for this game.
+- The setup menu opens first. Tap big buttons to pick fighters, difficulty, stage or lobby mode.
+- In a fight, touch controls appear: D-pad bottom-left, six attack buttons bottom-right, MENU top-left, and a pad on/off button top-right. START and ESC sit at the bottom center.
+- Turn the phone sideways to play. A hint asks for landscape if the phone is upright during a fight.
+- Online play needs internet on both phones. Both players should use the same build of the app.
+- The first time `content.zip` is needed, the shell downloads game data. Later plays use the cached data.
 
 ## Credits and licenses
 
 - Ikemen GO engine: MIT license, https://github.com/ikemen-engine/Ikemen-GO
 - Browser port (fiiight): MIT license, https://github.com/mathmati/fiiight
+- PeerJS: MIT license, https://github.com/peers/peerjs
 - Ikemen GO default screenpack and lifebar assets: CC-BY 3.0, Ikemen team (see the credits in `content.zip` and the upstream repository)
 - The Kyle Job fighters, stages, names and quotes: from this project's existing assets.

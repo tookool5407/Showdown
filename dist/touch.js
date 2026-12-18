@@ -32,12 +32,12 @@
 	// thumb; cx/cy are button-centre offsets from the bottom-right anchor in
 	// units of --tu (button diameter).
 	const BUTTONS = [
-		{ label: "A", code: "KeyZ", cx: 2.75, cy: 0.55 },
-		{ label: "B", code: "KeyX", cx: 1.70, cy: 0.80 },
-		{ label: "C", code: "KeyC", cx: 0.65, cy: 1.05 },
-		{ label: "X", code: "KeyA", cx: 2.90, cy: 1.60 },
-		{ label: "Y", code: "KeyS", cx: 1.85, cy: 1.85 },
-		{ label: "Z", code: "KeyD", cx: 0.80, cy: 2.10 },
+		{ label: "A", code: "KeyZ", cx: 2.75, cy: 0.55, name: "Light punch" },
+		{ label: "B", code: "KeyX", cx: 1.70, cy: 0.80, name: "Strong punch" },
+		{ label: "C", code: "KeyC", cx: 0.65, cy: 1.05, name: "Fierce punch" },
+		{ label: "X", code: "KeyA", cx: 2.90, cy: 1.60, name: "Light kick" },
+		{ label: "Y", code: "KeyS", cx: 1.85, cy: 1.85, name: "Strong kick" },
+		{ label: "Z", code: "KeyD", cx: 0.80, cy: 2.10, name: "Fierce kick" },
 	];
 
 	// 8 direction sectors, 45 deg each, counter-clockwise from +x (right).
@@ -101,8 +101,8 @@
 	user-select: none; -webkit-user-select: none;
 	-webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 	font-family: system-ui, sans-serif;
-	--tu: clamp(44px, 12vmin, 62px);   /* action button diameter */
-	--dp: clamp(118px, 36vmin, 180px); /* d-pad diameter */
+	--tu: clamp(48px, 13vmin, 68px);   /* action button diameter */
+	--dp: clamp(124px, 38vmin, 190px); /* d-pad diameter */
 	--sal: env(safe-area-inset-left, 0px);
 	--sar: env(safe-area-inset-right, 0px);
 	--sat: env(safe-area-inset-top, 0px);
@@ -113,8 +113,8 @@
 
 .itc-toggle {
 	position: absolute;
-	top: calc(var(--sat) + 10px); right: calc(var(--sar) + 10px);
-	width: 40px; height: 34px;
+	top: calc(var(--sat) + 8px); right: calc(var(--sar) + 10px);
+	width: 46px; height: 40px;
 	display: flex; align-items: center; justify-content: center;
 	font-size: 19px; line-height: 1;
 	background: rgba(16, 16, 22, 0.55);
@@ -174,13 +174,13 @@
 
 .itc-meta {
 	position: absolute;
-	top: calc(var(--sat) + 8px); left: 50%;
+	bottom: calc(var(--sab) + 10px); left: 50%;
 	transform: translateX(-50%);
 	display: flex; gap: 14px;
 	pointer-events: none;
 }
 .itc-pill {
-	padding: 6px 16px;
+	padding: 5px 14px;
 	border-radius: 999px;
 	background: rgba(16, 16, 24, 0.5);
 	border: 1px solid rgba(255, 255, 255, 0.2);
@@ -191,6 +191,15 @@
 .itc-pill.itc-on {
 	background: rgba(226, 51, 51, 0.55);
 	border-color: rgba(255, 255, 255, 0.65);
+}
+.itc-menu {
+	position: absolute;
+	top: calc(var(--sat) + 8px); left: calc(var(--sal) + 10px);
+	padding: 8px 14px;
+	font-size: 11px;
+	letter-spacing: 0.1em;
+	background: rgba(16, 16, 24, 0.62);
+	border-color: rgba(255, 255, 255, 0.28);
 }
 
 /* While the pad is active, stop double-tap zoom / scroll / selection on the
@@ -208,6 +217,10 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 		if (className) e.className = className;
 		if (text !== undefined) e.textContent = text;
 		return e;
+	}
+
+	function buzz(ms) {
+		try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) { /* no haptics */ }
 	}
 
 	// ---- multi-touch routing ---------------------------------------------
@@ -234,6 +247,7 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 		elem.addEventListener("touchstart", (e) => {
 			e.preventDefault(); // no scroll, no mouse-compat events, no dbl-tap zoom
 			tickleAudio();
+			buzz(8);
 			for (const t of e.changedTouches) {
 				if (activeTouches.has(t.identifier)) continue;
 				elem.classList.add("itc-on");
@@ -276,6 +290,7 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 		elem.addEventListener("touchstart", (e) => {
 			e.preventDefault();
 			tickleAudio();
+			buzz(6);
 			for (const t of e.changedTouches) {
 				if (ownerId !== null || activeTouches.has(t.identifier)) continue;
 				ownerId = t.identifier;
@@ -338,6 +353,8 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 		for (const b of BUTTONS) {
 			const btn = el("div", "itc-btn", b.label);
 			btn.dataset.code = b.code;
+			btn.setAttribute("aria-label", b.name);
+			btn.title = b.name;
 			btn.style.right = `calc(var(--tu) * ${(b.cx - 0.5).toFixed(2)})`;
 			btn.style.bottom = `calc(var(--tu) * ${(b.cy - 0.5).toFixed(2)})`;
 			bindPressable(btn, b.code);
@@ -357,6 +374,15 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 		meta.appendChild(start);
 		pad.appendChild(meta);
 
+		// MENU pill, top-left: leave the fight and return to the setup menu.
+		const menuBtn = el("div", "itc-pill itc-menu", "MENU");
+		menuBtn.setAttribute("role", "button");
+		menuBtn.setAttribute("aria-label", "Back to menu");
+		const goMenu = () => { if (typeof window.__kyleExitToMenu === "function") window.__kyleExitToMenu(); };
+		menuBtn.addEventListener("touchstart", (e) => { e.preventDefault(); tickleAudio(); buzz(10); goMenu(); }, { passive: false });
+		menuBtn.addEventListener("click", goMenu);
+		pad.appendChild(menuBtn);
+
 		root.appendChild(pad);
 		document.body.appendChild(root);
 
@@ -375,6 +401,7 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 		if (stage) {
 			stage.addEventListener("touchend", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 		}
+		root.addEventListener("contextmenu", (e) => e.preventDefault());
 	}
 
 	function clearVisualPressed() {

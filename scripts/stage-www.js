@@ -25,6 +25,11 @@ const required = [
   'touch.js',
   'loader.js',
   'fullscreen.js',
+  'peerjs.min.js',
+  'lobby.js',
+  'menu.js',
+  'menu/faces/ricardo.png',
+  'menu/stages/livingroom.jpg',
   'version.txt',
 ];
 for (const rel of required) {

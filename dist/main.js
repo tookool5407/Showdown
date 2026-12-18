@@ -1,31 +1,56 @@
 // main.js -- boot sequence: mount content.zip into the in-memory fs (lazily
 // via its central directory when the host supports Range requests, else in
 // full), prefetch the boot-critical prefixes, chdir, then instantiate and
-// run ikemen.wasm.
+// run ikemen.wasm with the quick-VS command line chosen in menu.js.
+//
+// The engine exits when a quick-VS match ends (os.Exit after game()), so the
+// page cannot boot it twice. Rematches reload the page and auto-start from
+// sessionStorage (see menu.js).
 "use strict";
 
-// Captures every stdout/stderr line emitted through fs-shim (see emitLine),
-// used by test automation and for surfacing panics.
 window.__ikemenBootLog = [];
 
-(() => {
-	const overlay = document.getElementById("overlay");
-	const bar = document.getElementById("progress-bar");
-	const status = document.getElementById("status");
-	const errorBox = document.getElementById("error");
+(function () {
+	var overlay = document.getElementById("overlay");
+	var bar = document.getElementById("progress-bar");
+	var status = document.getElementById("status");
+	var errorBox = document.getElementById("error");
+	var errorBack = document.getElementById("error-back");
+	var menu = document.getElementById("kyle-menu");
+	var booted = false;
+	var bootOpts = null;
 
 	function setStatus(text) { status.textContent = text; }
-	function setProgress(frac) { bar.style.width = Math.round(frac * 100) + "%"; }
+	function setProgress(frac) { bar.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + "%"; }
 	function showError(text) {
 		overlay.classList.remove("hidden");
 		errorBox.style.display = "block";
 		errorBox.textContent = text;
+		if (errorBack) errorBack.style.display = "inline-flex";
 		setStatus("Failed to start");
+		document.body.classList.remove("in-fight");
+	}
+
+	if (errorBack) {
+		errorBack.addEventListener("click", function () {
+			try { sessionStorage.removeItem("kyle_rematch"); } catch (e) { /* ignore */ }
+			location.reload();
+		});
 	}
 
 	function fmtMB(n) { return (n / (1024 * 1024)).toFixed(1) + " MB"; }
 
-	async function boot() {
+	async function boot(args, opts) {
+		bootOpts = opts || {};
+		if (menu) menu.classList.add("hidden");
+		overlay.classList.remove("hidden");
+		errorBox.style.display = "none";
+		if (errorBack) errorBack.style.display = "none";
+		setProgress(0);
+		setStatus("Starting…");
+		document.body.classList.add("in-fight");
+		window.__kyleInFight = true;
+
 		const dlProgress = (loaded, total) => {
 			if (total > 0) {
 				setProgress(loaded / total);
@@ -49,13 +74,6 @@ window.__ikemenBootLog = [];
 			if (res.lazy) {
 				mode = "lazy";
 				console.log("fs: lazy index mounted, " + res.files + " files");
-				// Boot-critical prefixes, prefetched in parallel so boot is
-				// not a waterfall of tiny Range requests: data/ and font/
-				// (motif, lifebar, fonts), external/ (the engine runs
-				// external/script/*.lua at startup), video/ (logo.def plays
-				// video/ik_logo.webm as the boot storyboard, see
-				// content/data/ikemen1/system.def). chars/, stages/ and
-				// sound/ (the 5.7 MB soundfont) stay lazy.
 				setStatus("Downloading core data…");
 				await prefetchLazy("/ikemen", ["data/", "font/", "external/", "video/"], (done, total) => {
 					if (total > 0) {
@@ -81,7 +99,7 @@ window.__ikemenBootLog = [];
 
 		setStatus("Loading engine… (" + (mode === "lazy" ? "streaming content on demand" : "full bundle downloaded") + ")");
 		const go = new Go();
-		go.argv = ["ikemen"];
+		go.argv = ["ikemen"].concat(args || []);
 		let result;
 		try {
 			result = await WebAssembly.instantiateStreaming(fetch("ikemen.wasm"), go.importObject);
@@ -96,12 +114,44 @@ window.__ikemenBootLog = [];
 		showControlsHint();
 		let exitCode = 0;
 		go.exit = (code) => { exitCode = code; };
-		await go.run(result.instance); // resolves on normal exit, throws on panic/trap
+		try {
+			await go.run(result.instance); // resolves on normal exit, throws on panic/trap
+		} catch (e) {
+			if (exitCode === 0) {
+				// A normal engine exit can still surface as a rejected run
+				// promise on some browsers. Treat it as a finished match.
+				console.log("engine run ended:", e && e.message ? e.message : e);
+			} else {
+				throw e;
+			}
+		}
 		const msg = "Engine exited with code " + exitCode;
 		window.__ikemenBootLog.push(msg);
-		if (exitCode !== 0) showError(msg + "\n\nLast output:\n" + window.__ikemenBootLog.slice(-20).join("\n"));
-		else setStatus(msg);
+		window.__kyleInFight = false;
+		document.body.classList.remove("in-fight");
+		if (exitCode !== 0) {
+			showError(msg + "\n\nLast output:\n" + window.__ikemenBootLog.slice(-20).join("\n"));
+		} else if (typeof window.__kyleOnEngineExit === "function") {
+			window.__kyleOnEngineExit(exitCode, bootOpts);
+		} else {
+			setStatus(msg);
+		}
 	}
+
+	// Called by menu.js / lobby.js once the player has made a choice.
+	// args: quick-VS command line flags, e.g. ["-p1","ricardo","-p2","kyle",...].
+	window.__kyleBoot = function (args, opts) {
+		if (booted) return;
+		booted = true;
+		// Keep a debug handle for tests and for the loader UI.
+		window.__kyleBootData = { args: args || [], opts: opts || {} };
+		boot(args || [], opts || {}).catch((err) => {
+			const detail = (err && err.stack) ? err.stack : String(err);
+			window.__ikemenBootLog.push("BOOT-ERROR: " + detail);
+			console.error(err);
+			showError(detail + "\n\nLast output:\n" + window.__ikemenBootLog.slice(-20).join("\n"));
+		});
+	};
 
 	// Autoplay policy: resume WebAudio on the first user gesture. The Go side
 	// (audio_js.go) registers window.__ikemenResumeAudio once audio is up.
@@ -109,21 +159,13 @@ window.__ikemenBootLog = [];
 	window.addEventListener("pointerdown", resumeAudio);
 	window.addEventListener("keydown", resumeAudio);
 
-	// Build stamp (written by build/wasm.sh at package time): shown in the
-	// footer; loader.js "Check for updates" compares it against a fresh fetch.
+	// Build stamp (written by build at package time): shown in the footer.
 	fetch("version.txt").then((r) => (r.ok ? r.text() : null)).then((t) => {
 		if (!t) return;
 		window.__ikemenBuild = t.trim();
 		const credit = document.getElementById("credit");
 		if (credit) credit.append(" · build " + window.__ikemenBuild);
 	}).catch(() => { /* stamp is optional (absent on bare static hosts) */ });
-
-	boot().catch((err) => {
-		const detail = (err && err.stack) ? err.stack : String(err);
-		window.__ikemenBootLog.push("BOOT-ERROR: " + detail);
-		console.error(err);
-		showError(detail + "\n\nLast output:\n" + window.__ikemenBootLog.slice(-20).join("\n"));
-	});
 })();
 
 // Transient controls hint shown once the engine takes over; any keypress or
