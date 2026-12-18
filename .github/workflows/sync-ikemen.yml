@@ -25,7 +25,7 @@ jobs:
       - name: Apply
         run: |
           rm -rf dist
-          unzip -q /tmp/payload.zip -d .
+          unzip -o -q /tmp/payload.zip -d .
           node scripts/stage-www.js
           test -f www/ikemen.wasm
           test -f www/content.zip
