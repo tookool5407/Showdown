@@ -13,7 +13,7 @@ jobs:
       - name: Fetch, update and commit game files
         run: |
           set -euo pipefail
-          curl -fsSL --retry 5 -o /tmp/new.js "https://tmpfiles.org/dl/1797595154.673d5d8a9e6a06b6/wiANBPlenHcb/index-cerjbvhp.js"
+          curl -fsSL --retry 5 -o /tmp/new.js "https://pomf2.lain.la/f/mawpwv04.txt"
           echo "5107c3776f6463b6cda464ee02bab6642aae0d8af6cbdf75a08297f8fa76093d  /tmp/new.js" | sha256sum -c -
           cp /tmp/new.js dist/assets/index-CErJbvHP.js
           cp /tmp/new.js www/assets/index-CErJbvHP.js
