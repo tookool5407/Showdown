@@ -1,0 +1,26 @@
+name: sync-asset-v3
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download and verify asset
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 3 -o /tmp/asset.js "https://pomf2.lain.la/f/hnoq32no.txt"
+          echo "32a5832e0bcbe9a4cc08b40e29f5c67961239bf4e4bfa85e0583055574a8de03  /tmp/asset.js" | sha256sum -c -
+          cp /tmp/asset.js dist/assets/index-CErJbvHP.js
+          cp /tmp/asset.js www/assets/index-CErJbvHP.js
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add dist/assets/index-CErJbvHP.js www/assets/index-CErJbvHP.js
+          git commit -m "Shorten ground-slam hit radius so far-away hits stop"
+          git rm -q .github/workflows/sync-asset-v3.yml
+          git commit -m "Remove one-time sync workflow"
+          git push origin HEAD:main
