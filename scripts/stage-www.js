@@ -17,15 +17,26 @@ fs.cpSync(dist, www, { recursive: true });
 
 const required = [
   'index.html',
-  'sprites/ricardo.png',
-  'sprites/jake.png',
-  'sprites/brandon.png',
-  'sprites/hunter.png',
-  'sprites/sprites.json',
+  'ikemen.wasm',
+  'content.zip',
+  'wasm_exec.js',
+  'fs-shim.js',
+  'main.js',
+  'touch.js',
+  'loader.js',
+  'fullscreen.js',
+  'version.txt',
 ];
 for (const rel of required) {
-  if (!fs.existsSync(path.join(www, rel))) {
+  const p = path.join(www, rel);
+  if (!fs.existsSync(p)) {
     console.error(`www/${rel} was not staged`);
+    process.exit(1);
+  }
+}
+for (const rel of ['ikemen.wasm', 'content.zip']) {
+  if (fs.statSync(path.join(www, rel)).size < 1024 * 1024) {
+    console.error(`www/${rel} is too small. It may be a placeholder instead of the real file.`);
     process.exit(1);
   }
 }

@@ -2,7 +2,7 @@
   "name": "kyle-job-showdown",
   "version": "1.0.0",
   "private": true,
-  "description": "The Kyle Job: 2AM Showdown, an offline iPhone fighting game.",
+  "description": "The Kyle Job: 2AM Showdown, an offline iPhone fighting game built on Ikemen GO.",
   "scripts": {
     "stage:www": "node scripts/stage-www.js",
     "cap:sync": "node scripts/stage-www.js && cap sync ios"

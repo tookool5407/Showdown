@@ -1,183 +1,122 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#140e0c">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="format-detection" content="telephone=no">
-  <link rel="icon" href="./favicon.ico" sizes="32x32">
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <title>The Kyle Job: 2AM Showdown</title>
-  <script type="module" crossorigin src="./assets/index-CErJbvHP.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CqProl3w.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>The Kyle Job: 2AM Showdown</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20width='16'%20height='16'%20rx='3'%20fill='%23000'/%3E%3Cpath%20d='M4%203h3v10H4zM9%203h3v10H9z'%20fill='%23e33'/%3E%3C/svg%3E">
+<!-- Installable / fullscreen on mobile: manifest for Android home-screen +
+     fullscreen; apple-* tags for iPhone (which lacks element fullscreen) so
+     Add to Home Screen launches chrome-less. Icon is the Ikemen GO app icon. -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="The Kyle Job">
+<link rel="apple-touch-icon" href="icons/ikemen-180.png">
+<style>
+	html, body {
+		margin: 0;
+		padding: 0;
+		width: 100%;
+		height: 100%;
+		background: #000;
+		overflow: hidden;
+	}
+	#stage {
+		position: fixed;
+		inset: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: #000;
+	}
+	/* 16:9 letterboxed: as wide as fits, capped by viewport height. */
+	#ikemen-canvas {
+		display: block;
+		background: #000;
+		width: min(100vw, calc(100vh * 16 / 9));
+		height: min(100vh, calc(100vw * 9 / 16));
+	}
+	#overlay {
+		position: fixed;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 14px;
+		background: #000;
+		color: #ddd;
+		font: 14px/1.5 system-ui, sans-serif;
+		z-index: 10;
+	}
+	#overlay.hidden { display: none; }
+	#overlay h1 {
+		font-size: 20px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		margin: 0;
+		color: #fff;
+	}
+	#progress-track {
+		width: min(60vw, 420px);
+		height: 8px;
+		border-radius: 4px;
+		background: #222;
+		overflow: hidden;
+	}
+	#progress-bar {
+		width: 0%;
+		height: 100%;
+		background: #e33;
+		transition: width 0.1s linear;
+	}
+	#status { color: #999; }
+	#credit {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 4px;
+		text-align: center;
+		color: #555;
+		font: 11px/1.4 system-ui, sans-serif;
+		z-index: 5;
+		pointer-events: none;
+	}
+	#credit a { color: #777; pointer-events: auto; }
+	#error {
+		display: none;
+		max-width: min(90vw, 700px);
+		max-height: 40vh;
+		overflow: auto;
+		white-space: pre-wrap;
+		color: #f66;
+		background: #180808;
+		border: 1px solid #522;
+		border-radius: 6px;
+		padding: 10px 14px;
+		font: 12px/1.4 ui-monospace, monospace;
+	}
+</style>
 </head>
 <body>
-  <canvas id="view"></canvas>
-  <canvas id="hud"></canvas>
-  <div id="preview-frame" aria-hidden="true"><span>STANCE</span><canvas id="stance-view"></canvas></div>
-  <div id="loading">
-    <p class="eyebrow">2:00 AM</p>
-    <h1>THE KYLE JOB</h1>
-    <p class="sub">2AM SHOWDOWN</p>
-    <p id="load-label">WAKING THE BLOCK</p>
-  </div>
-  <div id="rotate"><div><b>TURN SIDEWAYS</b><span>This fight runs in landscape.</span></div></div>
-  <div id="ui">
-    <section id="title" class="screen on">
-      <div class="poster">
-        <p class="eyebrow">A fight breaks out</p>
-        <h1>THE KYLE JOB</h1>
-        <p class="sub">2AM SHOWDOWN</p>
-        <div class="row">
-          <button id="go-arcade" class="primary">ARCADE</button>
-          <button id="go-versus">VERSUS</button>
-          <button id="go-training">TRAINING</button>
-          <button id="go-howto">CONTROLS</button>
-        </div>
-        <button id="mute-title" class="ghost">SOUND ON</button>
-      </div>
-    </section>
-
-    <section id="howto" class="screen">
-      <div class="panel wide">
-        <h2>CONTROLS</h2>
-        <div class="cols">
-          <div>
-            <h3>PLAYER 1</h3>
-            <p>WASD move. Double-tap to dash.</p>
-            <p>J punch · K kick · L block</p>
-            <p>U special · I heavy</p>
-          </div>
-          <div>
-            <h3>PLAYER 2</h3>
-            <p>Arrow keys. Double-tap to dash.</p>
-            <p>1 punch · 2 kick · 3 block</p>
-            <p>4 special · 5 heavy · 0 dodge</p>
-          </div>
-          <div>
-            <h3>GAMEPAD</h3>
-            <p>Stick or d-pad to move.</p>
-            <p>X punch · A kick · B block</p>
-            <p>Y special · LB heavy · RB dodge</p>
-          </div>
-          <div>
-            <h3>TOUCH</h3>
-            <p>Stick walks, crouches, jumps.</p>
-            <p>Double-tap a direction to dash.</p>
-            <p>Hold HVY, then punch, kick, or special.</p>
-            <p>Stand or walk to auto-guard.</p>
-          </div>
-        </div>
-        <p class="note">Hold back or BLOCK to guard. A light auto-guard blocks normal strikes when you stand or walk. It has a short cooldown, and Supers break it. Down + kick sweeps. Down-forward + heavy punch launches. Specials are free. Heavy + special spends the gauge: half for EX, full for Super.</p>
-        <button id="howto-back" class="primary">BACK</button>
-      </div>
-    </section>
-
-    <section id="select" class="screen">
-      <div class="panel select-panel">
-        <header class="bar">
-          <button id="select-back" class="ghost">BACK</button>
-          <h2 id="select-title">CHOOSE FIGHTER</h2>
-          <button id="select-next" class="primary">STAGE</button>
-        </header>
-        <div class="select-grid">
-          <div>
-            <p class="tag" id="p1-tag">YOUR FIGHTER</p>
-            <div id="p1-roster" class="roster"></div>
-          </div>
-          <div id="p2-col">
-            <p class="tag" id="p2-tag">OPPONENT</p>
-            <div id="p2-roster" class="roster"></div>
-          </div>
-          <div id="dossier" class="dossier"></div>
-        </div>
-        <div class="options">
-          <div id="skin-row" class="opt">
-            <span>RICARDO</span>
-            <button data-skin="classic">CLASSIC</button>
-            <button data-skin="swat">TACTICAL SWAT</button>
-          </div>
-          <div id="diff-row" class="opt">
-            <span>CPU</span>
-            <button data-diff="easy">EASY</button>
-            <button data-diff="normal">NORMAL</button>
-            <button data-diff="hard">HARD</button>
-          </div>
-          <div id="vs-row" class="opt">
-            <span>MODE</span>
-            <button data-vs="local">LOCAL 2P</button>
-            <button data-vs="cpu">P1 VS CPU</button>
-          </div>
-          <div id="dummy-row" class="opt">
-            <span>DUMMY</span>
-            <button data-dummy="stand">STAND</button>
-            <button data-dummy="crouch">CROUCH</button>
-            <button data-dummy="block">BLOCK</button>
-            <button data-dummy="cpu">CPU</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="stage" class="screen">
-      <div class="panel wide">
-        <header class="bar">
-          <button id="stage-back" class="ghost">BACK</button>
-          <h2>PICK A STAGE</h2>
-          <button id="stage-go" class="primary">FIGHT</button>
-        </header>
-        <div id="stage-cards" class="stages"></div>
-      </div>
-    </section>
-
-    <section id="fight" class="screen">
-      <button id="btn-pause" class="hudbtn">PAUSE</button>
-      <button id="btn-mute" class="hudbtn mute">SOUND</button>
-      <p id="hint" class="hint"></p>
-      <div id="trainbar" class="train" hidden>
-        <button data-dummy="stand">STAND</button>
-        <button data-dummy="crouch">CROUCH</button>
-        <button data-dummy="block">BLOCK</button>
-        <button data-dummy="cpu">CPU</button>
-        <button id="btn-boxes">HITBOXES</button>
-        <button id="btn-reset">RESET</button>
-      </div>
-      <div id="pause" class="modal" hidden>
-        <div class="panel tight">
-          <h2>PAUSED</h2>
-          <div class="row">
-            <button id="resume" class="primary">RESUME</button>
-            <button id="quit">QUIT</button>
-          </div>
-        </div>
-      </div>
-      <div id="result" class="modal" hidden>
-        <div class="panel tight">
-          <p class="eyebrow" id="result-kicker"></p>
-          <h2 id="result-title"></h2>
-          <p id="result-copy"></p>
-          <div class="row">
-            <button id="result-a" class="primary">NEXT</button>
-            <button id="result-b">MENU</button>
-          </div>
-        </div>
-      </div>
-    </section>
-  </div>
-
-  <div id="touch">
-    <div id="stick" aria-label="Move"><div id="knob"></div></div>
-    <div id="pad">
-      <button data-btn="heavy" type="button">HVY</button>
-      <button data-btn="dodge" type="button">DODGE</button>
-      <button data-btn="special" type="button">SPECIAL</button>
-      <button data-btn="punch" class="big" type="button">PUNCH</button>
-      <button data-btn="kick" class="big" type="button">KICK</button>
-      <button data-btn="block" type="button">BLOCK</button>
-    </div>
-  </div>
+<div id="stage">
+	<canvas id="ikemen-canvas" width="1280" height="720"></canvas>
+</div>
+<div id="overlay">
+	<h1>THE KYLE JOB</h1>
+	<div id="progress-track"><div id="progress-bar"></div></div>
+	<div id="status">Starting&hellip;</div>
+	<pre id="error"></pre>
+</div>
+<div id="credit"><a href="https://github.com/ikemen-engine/Ikemen-GO">Ikemen GO</a> &mdash; engine MIT, assets CC-BY 3.0 Ikemen team &middot; <a href="https://github.com/mathmati/fiiight">browser port</a></div>
+<script src="wasm_exec.js"></script>
+<script src="fs-shim.js"></script>
+<script src="main.js"></script>
+<script src="touch.js"></script>
+<script src="loader.js"></script>
+<script src="fullscreen.js"></script>
 </body>
 </html>
