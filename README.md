@@ -16,6 +16,7 @@ The fighters are Ikemen/M.U.G.E.N characters built from the existing The Kyle Jo
 ## Game modes
 
 - **Fight CPU**: pick your fighter, the CPU fighter, the CPU difficulty (Easy, Normal, Hard, Insane) and the stage. The menu starts the fight straight away with Ikemen quick-VS flags, so no engine menus are needed.
+- **Movement and punch effects**: Ricardo, Jake, Brandon and Hunter have new forward walk, backward walk, step-in, forward dash and dash recovery frames. Double-tap forward to dash; the dash ends in a short recovery. Punch hits show new comic-style impact bursts with electric arcs and screen shake, and each punch throws a gold slash trail.
 - **Play with a friend**: one player creates a lobby and shares the 6-character code. The other player enters the code and picks their own fighter. The host picks the stage. Both games start the same match and exchange inputs over a WebRTC data channel. A PeerJS public broker is used only to connect the two players by code; game data does not go through a game server.
 - **Rematch**: after a CPU match, tap Rematch to reload the same fight. Main Menu returns to the setup screen.
 
