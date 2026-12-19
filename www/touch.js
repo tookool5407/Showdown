@@ -9,10 +9,15 @@
 //   up/down/left/right = arrows          start = RETURN (Enter)
 //   A=z  B=x  C=c  X=a  Y=s  Z=d         menu/back = Escape
 //
+// The fighters use the X/Y buttons as punches and A/B as kicks, so the
+// touch buttons send those physical keys: LIGHT = KeyA (button X, light
+// punch), HEAVY = KeyS (button Y, strong punch), KICK = KeyX (button B,
+// strong kick), BLOCK = hold back (ArrowLeft).
+//
 // Layout: 8-way D-pad bottom-left (radial hit zones, slide to change
-// direction), five action buttons bottom-right in a diamond-like cluster
-// (red SUPER top-left, HEAVY top, LIGHT below SUPER, MEDIUM right, KICK
-// bottom), START/ESC pills top-center, and a gamepad toggle top-right.
+// direction), five action buttons bottom-right in a tight cluster
+// (red SUPER top-left, HEAVY top, LIGHT below SUPER, BLOCK right, KICK
+// bottom), START/ESC pills bottom-center, and a gamepad toggle top-right.
 // SUPER fires the quarter-circle-forward twice + light punch motion.
 // Multi-touch:
 // every touch identifier is tracked independently, so D-pad + several
@@ -33,15 +38,15 @@
 
 	// Action buttons: label -> code. cx/cy are the button's right/bottom
 	// offsets from the bottom-right anchor in units of --tu (button diameter).
-	// The box is 5.0 x 4.8 tu, laid out like the reference image: red SUPER at
-	// the top left, black HEAVY top, black LIGHT below SUPER, black MEDIUM
-	// right and black KICK at the bottom.
+	// The box is 3.8 x 4.0 tu, laid out in a tight cluster: red SUPER at the
+	// top left, black HEAVY top, black LIGHT below SUPER, black BLOCK right
+	// and black KICK at the bottom.
 	const BUTTONS = [
-		{ label: "SUPER", code: "Super", cls: "itc-red", cx: 2.95, cy: 3.25, name: "Super move" },
-		{ label: "HEAVY", code: "KeyC", cx: 1.65, cy: 2.70, name: "Heavy punch" },
-		{ label: "LIGHT", code: "KeyZ", cx: 2.85, cy: 1.25, name: "Light punch" },
-		{ label: "MEDIUM", code: "KeyX", cx: 0.35, cy: 1.25, name: "Medium punch" },
-		{ label: "KICK", code: "KeyA", cx: 1.55, cy: 0.05, name: "Kick" },
+		{ label: "SUPER", code: "Super", cls: "itc-red", cx: 2.73, cy: 2.94, name: "Super move" },
+		{ label: "HEAVY", code: "KeyS", cx: 1.69, cy: 2.50, name: "Heavy punch" },
+		{ label: "LIGHT", code: "KeyA", cx: 2.65, cy: 1.34, name: "Light punch" },
+		{ label: "BLOCK", code: "ArrowLeft", cx: 0.65, cy: 1.34, name: "Block (hold back)" },
+		{ label: "KICK", code: "KeyX", cx: 1.61, cy: 0.38, name: "Kick" },
 	];
 
 	// 8 direction sectors, 45 deg each, counter-clockwise from +x (right).
@@ -155,7 +160,7 @@
 .itc-btns {
 	position: absolute;
 	right: calc(var(--sar) + 12px); bottom: calc(var(--sab) + 14px);
-	width: calc(var(--tu) * 5.0); height: calc(var(--tu) * 4.8);
+	width: calc(var(--tu) * 3.8); height: calc(var(--tu) * 4.0);
 	pointer-events: none;
 }
 .itc-btn {
@@ -275,14 +280,24 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 		}, { passive: false });
 	}
 
-	// SUPER button: sends QCF, QCF + light punch (KeyZ) for the super move.
+	// SUPER button: sends QCF, QCF + light punch (KeyA = game button X) for
+	// the super move (TripleKFPalm).
 	let superBusy = false;
 	async function playSuper() {
 		if (superBusy) return;
 		superBusy = true;
-		// Step on game frames so the motion still fits the 20-frame command
-		// window when the device runs slowly.
-		const wait = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+		// One step every 1-2 game ticks (60 ticks/s). Two rAF ticks work on a
+		// fast screen, and the 36 ms cap keeps the whole motion inside the
+		// 20-tick command window when rAF is slow (low FPS, headless tests).
+		const wait = () => new Promise((res) => {
+			let done = false;
+			const finish = () => { if (!done) { done = true; res(); } };
+			const timer = setTimeout(finish, 36);
+			requestAnimationFrame(() => requestAnimationFrame(() => {
+				clearTimeout(timer);
+				finish();
+			}));
+		});
 		let current = [];
 		const set = (codes) => {
 			for (const c of current) if (!codes.includes(c)) keyUp(c);
@@ -296,8 +311,8 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 			set(["ArrowDown"]); await wait();
 			set(["ArrowDown", "ArrowRight"]); await wait();
 			set(["ArrowRight"]); await wait();
-			set(["ArrowRight", "KeyZ"]); await wait(); await wait();
-			set(["KeyZ"]); await wait();
+			set(["ArrowRight", "KeyA"]); await wait(); await wait();
+			set(["KeyA"]); await wait();
 		} finally {
 			set([]);
 			superBusy = false;
