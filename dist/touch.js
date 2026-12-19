@@ -10,8 +10,11 @@
 //   A=z  B=x  C=c  X=a  Y=s  Z=d         menu/back = Escape
 //
 // Layout: 8-way D-pad bottom-left (radial hit zones, slide to change
-// direction), six action buttons bottom-right in two arcs (XYZ over ABC),
-// START/ESC pills top-center, and a gamepad toggle top-right. Multi-touch:
+// direction), five action buttons bottom-right in a diamond-like cluster
+// (red SUPER top-left, HEAVY top, LIGHT below SUPER, MEDIUM right, KICK
+// bottom), START/ESC pills top-center, and a gamepad toggle top-right.
+// SUPER fires the quarter-circle-forward twice + light punch motion.
+// Multi-touch:
 // every touch identifier is tracked independently, so D-pad + several
 // buttons can be held at once.
 //
@@ -28,16 +31,17 @@
 		Enter: "Enter", Escape: "Escape",
 	};
 
-	// Action buttons: label -> code. Two arcs of three around the corner
-	// thumb; cx/cy are button-centre offsets from the bottom-right anchor in
-	// units of --tu (button diameter).
+	// Action buttons: label -> code. cx/cy are the button's right/bottom
+	// offsets from the bottom-right anchor in units of --tu (button diameter).
+	// The box is 5.0 x 4.8 tu, laid out like the reference image: red SUPER at
+	// the top left, black HEAVY top, black LIGHT below SUPER, black MEDIUM
+	// right and black KICK at the bottom.
 	const BUTTONS = [
-		{ label: "A", code: "KeyZ", cx: 2.75, cy: 0.55, name: "Light punch" },
-		{ label: "B", code: "KeyX", cx: 1.70, cy: 0.80, name: "Strong punch" },
-		{ label: "C", code: "KeyC", cx: 0.65, cy: 1.05, name: "Fierce punch" },
-		{ label: "X", code: "KeyA", cx: 2.90, cy: 1.60, name: "Light kick" },
-		{ label: "Y", code: "KeyS", cx: 1.85, cy: 1.85, name: "Strong kick" },
-		{ label: "Z", code: "KeyD", cx: 0.80, cy: 2.10, name: "Fierce kick" },
+		{ label: "SUPER", code: "Super", cls: "itc-red", cx: 2.95, cy: 3.25, name: "Super move" },
+		{ label: "HEAVY", code: "KeyC", cx: 1.65, cy: 2.70, name: "Heavy punch" },
+		{ label: "LIGHT", code: "KeyZ", cx: 2.85, cy: 1.25, name: "Light punch" },
+		{ label: "MEDIUM", code: "KeyX", cx: 0.35, cy: 1.25, name: "Medium punch" },
+		{ label: "KICK", code: "KeyA", cx: 1.55, cy: 0.05, name: "Kick" },
 	];
 
 	// 8 direction sectors, 45 deg each, counter-clockwise from +x (right).
@@ -101,7 +105,7 @@
 	user-select: none; -webkit-user-select: none;
 	-webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 	font-family: system-ui, sans-serif;
-	--tu: clamp(48px, 13vmin, 68px);   /* action button diameter */
+	--tu: clamp(42px, 12vmin, 62px);   /* action button diameter */
 	--dp: clamp(124px, 38vmin, 190px); /* d-pad diameter */
 	--sal: env(safe-area-inset-left, 0px);
 	--sar: env(safe-area-inset-right, 0px);
@@ -151,7 +155,7 @@
 .itc-btns {
 	position: absolute;
 	right: calc(var(--sar) + 12px); bottom: calc(var(--sab) + 14px);
-	width: calc(var(--tu) * 3.45); height: calc(var(--tu) * 2.65);
+	width: calc(var(--tu) * 5.0); height: calc(var(--tu) * 4.8);
 	pointer-events: none;
 }
 .itc-btn {
@@ -159,17 +163,29 @@
 	width: var(--tu); height: var(--tu);
 	display: flex; align-items: center; justify-content: center;
 	border-radius: 50%;
-	background: rgba(16, 16, 24, 0.44);
-	border: 1px solid rgba(255, 255, 255, 0.22);
-	color: rgba(255, 255, 255, 0.88);
-	font-size: calc(var(--tu) * 0.34); font-weight: 600;
+	background: #0b0b10;
+	border: 2px solid rgba(255, 255, 255, 0.30);
+	color: #fff;
+	font-size: calc(var(--tu) * 0.2); font-weight: 800;
+	letter-spacing: 0.03em;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
 	pointer-events: auto;
 	transition: transform 50ms linear, background-color 50ms linear;
 }
 .itc-btn.itc-on {
-	background: rgba(226, 51, 51, 0.55);
-	border-color: rgba(255, 255, 255, 0.65);
+	background: #3b3b48;
+	border-color: rgba(255, 255, 255, 0.85);
 	transform: scale(0.92);
+}
+.itc-btn.itc-red {
+	background: #e8473c;
+	border-color: rgba(255, 255, 255, 0.55);
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), 0 0 16px rgba(232, 71, 60, 0.45);
+}
+.itc-btn.itc-red.itc-on {
+	background: #ff6a5a;
+	border-color: #fff;
 }
 
 .itc-meta {
@@ -256,6 +272,45 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 					end: () => { elem.classList.remove("itc-on"); keyUp(code); },
 				});
 			}
+		}, { passive: false });
+	}
+
+	// SUPER button: sends QCF, QCF + light punch (KeyZ) for the super move.
+	let superBusy = false;
+	async function playSuper() {
+		if (superBusy) return;
+		superBusy = true;
+		// Step on game frames so the motion still fits the 20-frame command
+		// window when the device runs slowly.
+		const wait = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+		let current = [];
+		const set = (codes) => {
+			for (const c of current) if (!codes.includes(c)) keyUp(c);
+			for (const c of codes) if (!current.includes(c)) keyDown(c);
+			current = codes;
+		};
+		try {
+			set(["ArrowDown"]); await wait();
+			set(["ArrowDown", "ArrowRight"]); await wait();
+			set(["ArrowRight"]); await wait();
+			set(["ArrowDown"]); await wait();
+			set(["ArrowDown", "ArrowRight"]); await wait();
+			set(["ArrowRight"]); await wait();
+			set(["ArrowRight", "KeyZ"]); await wait(); await wait();
+			set(["KeyZ"]); await wait();
+		} finally {
+			set([]);
+			superBusy = false;
+		}
+	}
+	function bindSuper(elem) {
+		elem.addEventListener("touchstart", (e) => {
+			e.preventDefault();
+			tickleAudio();
+			buzz(14);
+			if (superBusy) return;
+			elem.classList.add("itc-on");
+			playSuper().finally(() => elem.classList.remove("itc-on"));
 		}, { passive: false });
 	}
 
@@ -351,13 +406,14 @@ html.itc-touch-active #stage, html.itc-touch-active #ikemen-canvas {
 		// Action buttons.
 		const btns = el("div", "itc-btns");
 		for (const b of BUTTONS) {
-			const btn = el("div", "itc-btn", b.label);
+			const btn = el("div", "itc-btn" + (b.cls ? " " + b.cls : ""), b.label);
 			btn.dataset.code = b.code;
 			btn.setAttribute("aria-label", b.name);
 			btn.title = b.name;
-			btn.style.right = `calc(var(--tu) * ${(b.cx - 0.5).toFixed(2)})`;
-			btn.style.bottom = `calc(var(--tu) * ${(b.cy - 0.5).toFixed(2)})`;
-			bindPressable(btn, b.code);
+			btn.style.right = `calc(var(--tu) * ${b.cx.toFixed(2)})`;
+			btn.style.bottom = `calc(var(--tu) * ${b.cy.toFixed(2)})`;
+			if (b.code === "Super") bindSuper(btn);
+			else bindPressable(btn, b.code);
 			btns.appendChild(btn);
 		}
 		pad.appendChild(btns);
